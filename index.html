@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kalender"><title>Mein Kalender</title>
-<style>:root{--bg:#f5f6f8;--c:#fff;--t:#17191e;--m:#667;--a:#2563eb;color-scheme:light dark}@media(prefers-color-scheme:dark){:root{--bg:#111317;--c:#1c1f26;--t:#eef0f4;--m:#9aa;--a:#6ea0ff}}
-*{box-sizing:border-box}body{margin:0 auto;max-width:640px;padding:calc(env(safe-area-inset-top) + 14px) 6px calc(env(safe-area-inset-bottom) + 8px);background:var(--bg);color:var(--t);font:16px system-ui}
+<style>:root{--sb:env(safe-area-inset-bottom,0px);--bg:#f5f6f8;--c:#fff;--t:#17191e;--m:#667;--a:#2563eb;color-scheme:light dark}@media(prefers-color-scheme:dark){:root{--bg:#111317;--c:#1c1f26;--t:#eef0f4;--m:#9aa;--a:#6ea0ff}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:640px;padding:calc(env(safe-area-inset-top) + 4px) 6px calc(env(safe-area-inset-bottom) + 4px);background:var(--bg);color:var(--t);font:16px system-ui}
 button,input,textarea{font:16px system-ui;color:var(--t);background:var(--c);border:1px solid #8884;border-radius:10px;padding:10px}
 summary{font-weight:600;padding:12px 0;color:var(--a)}#qm{float:right;width:44px;height:44px;padding:0;border-radius:50%}
 .bar{display:flex;gap:6px;align-items:center;justify-content:space-between;margin-bottom:8px}.tabs>*{flex:1}h1{font-size:1.3rem;margin:0}#vm.on,#vt.on,#vy.on{background:var(--a);color:var(--bg)}
@@ -27,8 +27,10 @@ input::-webkit-date-and-time-value{text-align:left}
 #s .top{position:sticky;top:-10px;z-index:2;background:var(--c);display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
 #s .top button{background:var(--a);color:var(--bg);font-weight:700;padding:8px 18px;flex:none}
 #toast{position:fixed;z-index:10;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 12px);background:#16a34a;color:#fff;padding:10px 18px;border-radius:20px;white-space:nowrap}#toast[hidden]{display:none}
-body:has(#mini2:not([hidden])){padding-bottom:180px}body:has(#s:not([hidden])){padding-bottom:47vh}</style></head><body>
-<div style="text-align:center;margin-bottom:10px"><div id="hi"></div><input id="nameIn" placeholder="Wie heißt du?" maxlength="30" enterkeyhint="done" style="text-align:center" hidden></div>
+body:has(#mini2:not([hidden])){padding-bottom:180px}body:has(#s:not([hidden])){padding-bottom:47vh}
+.bar{margin-bottom:6px}body>.bar button,body>.bar input{padding-top:7px;padding-bottom:7px}h1{line-height:1.2}
+#g button{min-height:0}</style></head><body>
+<div style="text-align:center;margin-bottom:4px"><div id="hi"></div><input id="nameIn" placeholder="Wie heißt du?" maxlength="30" enterkeyhint="done" style="text-align:center" hidden></div>
 <div class="bar"><button id="p">‹</button><h1 id="h"></h1><button id="n">›</button></div>
 <div class="bar tabs"><button id="vt">Tage</button><button id="vm">Monat</button><button id="vy">Jahr</button><button id="st" style="flex:0 0 48px" aria-label="Einstellungen">⚙️</button></div><div id="set" class="day" hidden><h2>Einstellungen</h2><button id="ex">Termine speichern</button> <button id="im">Termine importieren</button></div><input type="file" id="file" accept=".json,.txt" hidden>
 <div class="bar"><input id="q" placeholder="19.12. 7 bis 20 Uhr Baustelle" style="min-width:0;flex:3"><button id="go" style="flex:1">Eintragen</button></div><div id="msg" style="font-size:.85rem;white-space:pre-wrap;margin-bottom:6px"></div>
@@ -108,12 +110,20 @@ $('go').onclick=()=>{const re=/\s*\b(jede zweite woche|alle (zwei|2) wochen)\b/i
 if(r.note)data.days[r.d]=[data.days[r.d],r.note].filter(Boolean).join('\n');else addEv(r.d,r.t,r.time,rep?14:0);
 save();$('q').value='';m=D(r.d);m.setDate(1);draw();$('msg').textContent='Gespeichert ✓ '+D(r.d).toLocaleDateString('de')+' '+(r.note?'\n'+r.note:r.time+' '+r.t)};
 const pop=el('div');pop.id='pop';pop.hidden=true;document.body.append(pop);
+async function remind(e){const z=n=>String(n).padStart(2,'0'),local=x=>x.getFullYear()+z(x.getMonth()+1)+z(x.getDate())+'T'+z(x.getHours())+z(x.getMinutes())+'00';
+const [a,b]=(e.time||'').split('–'),start=new Date(e.d+'T'+(a||'00:00')),end=b?new Date(e.d+'T'+b):new Date(+start+36e5),next=D(e.d);next.setDate(next.getDate()+1);
+const txt=v=>String(v).replace(/[\\;,]/g,'\\$&').replace(/\n/g,'\\n'),alarm=t=>['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+txt(e.t),'TRIGGER:'+t,'END:VALARM'];
+const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Kalender//DE','BEGIN:VEVENT','UID:'+e.d+'-'+Date.now()+'@kalender','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),
+...(a?['DTSTART:'+local(start),'DTEND:'+local(end)]:['DTSTART;VALUE=DATE:'+e.d.replace(/-/g,''),'DTEND;VALUE=DATE:'+iso(next).replace(/-/g,'')]),
+'SUMMARY:'+txt(e.t),'DESCRIPTION:'+txt(e.note||''),...(a?[...alarm('-P1D'),...alarm('-PT1H')]:alarm('-PT6H')),'END:VEVENT','END:VCALENDAR'];
+const f=new File([lines.join('\r\n')],'termin.ics',{type:'text/calendar'});
+try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else{const l=el('a');l.href=URL.createObjectURL(f);l.download='termin.ics';l.click();toast('Öffne termin.ics in Dateien')}}catch(x){if(x.name!=='AbortError')toast('Ging nicht')}}
 function menu(d,ev){unpick();pop.textContent='';pop.hidden=false;const card=el('div');card.className='card';pop.append(card);
 const item=(t,f,k)=>{const b=el('button',t);if(k)b.style.borderLeft='4px solid '+k;b.onclick=f;card.append(b);return b};const close=()=>pop.hidden=true;
 card.append(el('b',D(d).toLocaleDateString('de',{weekday:'long',day:'numeric',month:'long'})+(ev?' · '+ev.t:'')));
 const open=q=>{close();sheet(d);const f=$('s').querySelector(q);if(f){f.focus();f.scrollIntoView({block:'nearest'})}};
 if(!ev){for(const e of of(d))item((e.time?e.time+' ':'')+e.t,()=>menu(d,e),color(e.t));item('＋ Neuer Termin',()=>open('input[placeholder="Neuer Termin"]'));item('📝 Notiz für den Tag',()=>open('textarea'))}
-else{item('📝 Notiz zum Termin',()=>{close();sheet(d);const i=of(d).indexOf(ev),b=[...$('s').querySelectorAll('.ev')][i]?.querySelector('button');if(b)b.click()});
+else{item('🔔 Erinnern (Handykalender)',()=>{remind(ev);close()});item('📝 Notiz zum Termin',()=>{close();sheet(d);const i=of(d).indexOf(ev),b=[...$('s').querySelectorAll('.ev')][i]?.querySelector('button');if(b)b.click()});
 const del=(t,keep)=>item(t,function(){if(!this.dataset.ok){this.dataset.ok=1;this.textContent='Wirklich löschen?';return}data.ev=data.ev.filter(keep);save();draw();close()});
 del('🗑 Termin löschen',v=>v!==ev);if(ev.r)del('🗑 Diesen und alle folgenden',v=>v.r!==ev.r||v.d<ev.d);item('‹ Zurück',()=>menu(d))}}
 pop.onclick=e=>{if(e.target===pop)pop.hidden=true};
@@ -139,6 +149,13 @@ $('nameIn').onchange=()=>{try{localStorage.setItem('name',$('nameIn').value.trim
 $('nameIn').onkeydown=e=>{if(e.key==='Enter')$('nameIn').blur()};
 $('hi').onclick=()=>{$('nameIn').value=$('hi').textContent.slice(8);$('hi').hidden=true;$('nameIn').hidden=false;$('nameIn').focus()};
 $('nameIn').onblur=greet;greet();
+const fit=()=>{const g=$('g');if(!g.getBoundingClientRect)return;if(view!=='m'){g.style.gridTemplateRows='';return}
+const rows=Math.ceil(((m.getDay()+6)%7+new Date(m.getFullYear(),m.getMonth()+1,0).getDate())/7),top=g.getBoundingClientRect().top+scrollY;
+const safe=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sb'))||0;
+g.style.gridTemplateRows='18px repeat('+rows+','+Math.max(56,Math.floor((innerHeight-top-safe-18-3*rows-6)/rows))+'px)'};
+const draw0=draw;draw=()=>{draw0();fit()};addEventListener('resize',fit);
+for(const id of ['nameIn','rem','go'])$(id).addEventListener('blur',fit);
+draw();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 draw();
 </script></body></html>
