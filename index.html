@@ -114,19 +114,40 @@ $('im').onclick=()=>$('file').click();
 $('file').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(!Array.isArray(j.ev))throw 0;if(data.ev.length&&!confirm('Vorhandene Einträge ersetzen?'))return;data={ev:j.ev,days:j.days||{},rs:j.rs||{}};migrate();save();draw()}catch(x){alert('Datei passt nicht')}e.target.value=''};
 $('lb').onclick=$('lvt').onclick=()=>{lay=lay==='g'?'l':'g';try{localStorage.setItem('lay',lay)}catch(e){}draw()};
 $('st').onclick=()=>$('set').hidden=!$('set').hidden;
-const MON=['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'];
+const MN={};[['januar','jänner','jan','января','січня'],['februar','feb','февраля','лютого'],['märz','maerz','марта','березня'],['april','apr','апреля','квітня'],['mai','мая','травня'],['juni','июня','червня'],['juli','июля','липня'],['august','aug','августа','серпня'],['september','sept','sep','сентября','вересня'],['oktober','okt','октября','жовтня'],['november','nov','ноября','листопада'],['dezember','dez','декабря','грудня']].forEach((a,i)=>a.forEach(w=>MN[w]=i));
+const WD={};[['sonntag','воскресенье','неділю','неділя'],['montag','понедельник','понеділок'],['dienstag','вторник','вівторок'],['mittwoch','среду','среда','середу','середа'],['donnerstag','четверг','четвер'],['freitag','пятницу','пятница',"п'ятницю","п’ятницю","пʼятницю","п'ятниця"],['samstag','субботу','суббота','суботу','субота']].forEach((a,i)=>a.forEach(w=>WD[w]=i));
+const alt=o=>Object.keys(o).sort((a,b)=>b.length-a.length).join('|'),MRX=alt(MN),WRX=alt(WD),LB='(?<![\\p{L}\\d])',RB='(?![\\p{L}])';
+const RD1=new RegExp(LB+'(?:(?:am|für den|für|на)\\s+)?(\\d{1,2})\\.\\s*(\\d{1,2})(?!\\d)\\.?(?:\\s*(\\d{4}))?','iu');
+const RD2=new RegExp(LB+'(?:(?:am|für den|für|на)\\s+)?(\\d{1,2})\\.?\\s*(?:-?(?:го|е))?\\s*('+MRX+')\\.?'+RB+'(?:,?\\s*(\\d{4}))?','iu');
+const RREL=/(?:^|\s)(?:(?:für|на)\s+)?(heute|übermorgen|morgen|сегодня|послезавтра|завтра|сьогодні|післязавтра)(?=\s|[,.:!?]|$)/iu;
+const ROFF={heute:0,'übermorgen':2,morgen:1,'сегодня':0,'послезавтра':2,'завтра':1,'сьогодні':0,'післязавтра':2};
+const RWD=new RegExp(LB+'(?:(?:am|в|во|у|nächsten)\\s+)?('+WRX+')'+RB,'iu');
+const TW='uhr|h|часа|часов|час|години|годину|годин|година',TX='вечера|вечора|ночи|ночі|дня|abends|nachmittags|утра|ранку|morgens|früh';
+const TP='(2[0-3]|[01]?\\d)(?:[:.]([0-5]\\d))?\\s*(?:('+TW+')'+RB+'(?:\\s*('+TX+')'+RB+')?|('+TX+')'+RB+')?';
+const RT=new RegExp('(?<![\\p{L}\\d.:])(?:(von|um|ab|gegen|во|в|со|с|з|об|о)\\s+)?'+TP+'(?:\\s*(?:bis|до|по|-|–)\\s*'+TP+')?','giu');
+const NOTE=/(?<![\p{L}])(?:(?:neue|новая|новую|нова|нову)\s+)?(?:notizen|notiz|заметка|заметку|заметки|замітка|замітку|нотатка|нотатку)(?![\p{L}])/iu;
+const hh=(h,m,q)=>{h=+h;q=(q||'').toLowerCase().replace(/\./g,'');if(/^(вечера|вечора|abends|nachmittags)$/.test(q)&&h<12)h+=12;else if(/^(ночи|ночі)$/.test(q)&&h>=6&&h<12)h+=12;else if(q==='дня'&&h<=7)h+=12;else if(/^(утра|ранку|morgens|früh)$/.test(q)&&h===12)h=0;return String(h).padStart(2,'0')+':'+(m||'00')};
 function parse(q,now){let s=q.trim(),d=null,x;const today=new Date(now);today.setHours(12,0,0,0);
-const make=(day,mon,y)=>{let r=new Date(y||today.getFullYear(),mon,day,12);if(r.getMonth()!==mon)return null;if(!y&&r<today)r.setFullYear(r.getFullYear()+1);return r};
+const make=(day,mon,y)=>{if(mon<0||mon>11)return null;let r=new Date(y||today.getFullYear(),mon,day,12);if(r.getMonth()!==mon)return null;if(!y&&r<today)r.setFullYear(r.getFullYear()+1);return r};
 const take=m=>s=s.replace(m,' ');
-if(x=s.match(new RegExp('(?:\\b(?:am|für den|für)\\s+)?\\b(\\d{1,2})\\.\\s*(?:(\\d{1,2})(?!\\d)\\.?|('+MON.join('|')+'))(?:\\s*(\\d{4}))?','i'))){d=make(+x[1],x[2]?x[2]-1:MON.indexOf(x[3].toLowerCase()),+x[4]);take(x[0])}
-else if(x=s.match(/(?:^|\s)(?:für\s+)?(heute|übermorgen|morgen)(?=\s|[,.:]|$)/i)){d=new Date(today);d.setDate(d.getDate()+{heute:0,morgen:1,'übermorgen':2}[x[1].toLowerCase()]);take(x[0])}
+if(x=s.match(RD1)){d=make(+x[1],x[2]-1,+x[3]);take(x[0])}
+else if(x=s.match(RD2)){d=make(+x[1],MN[x[2].toLowerCase()],+x[3]);take(x[0])}
+else if(x=s.match(RREL)){d=new Date(today);d.setDate(d.getDate()+ROFF[x[1].toLowerCase()]);take(x[0])}
+else if(x=s.match(RWD)){d=new Date(today);let k=(WD[x[1].toLowerCase()]-today.getDay()+7)%7;d.setDate(d.getDate()+(k||7));take(x[0])}
 if(!d)return null;
-const note=/\bnotiz(en)?\b/i.test(s);let time='';
-if(!note&&(x=s.match(/(?:\b(?:von|um|ab)\s+)?\b(2[0-3]|[01]?\d)(?:[:.]([0-5]\d))?\s*(?:uhr\s*)?(?:(?:bis|-|–)\s*(2[0-3]|[01]?\d)(?:[:.]([0-5]\d))?\s*(?:uhr)?|uhr|(?<=:\d\d))/i))){const f=(h,m)=>String(h).padStart(2,'0')+':'+(m||'00');time=f(x[1],x[2])+(x[3]?'–'+f(x[3],x[4]):'');take(x[0])}
-if(note){s=s.replace(/\b(neue\s+)?notiz(en)?\b/i,' ');const t=s.split(/[,;.!?\n]+|\s+und dann\s+/).map(v=>v.replace(/^[\s:–-]+|\s+$/g,'')).filter(Boolean);return t.length?{d:iso(d),note:t.map(v=>'• '+v[0].toUpperCase()+v.slice(1)).join('\n')}:null}
-const t=s.replace(/\b(neuer\s+)?termin\b/i,' ').replace(/\s+/g,' ').replace(/^[\s,.:–-]+|[\s,.:–-]+$/g,'');return t?{d:iso(d),time,t}:null}
-const REP=[[/\b(jede zweite woche|alle (zwei|2) wochen|zweiwöchentlich)\b/i,14,'jede 2. Woche'],[/\b(jede dritte woche|alle (drei|3) wochen)\b/i,21,'jede 3. Woche'],[/\b(jede woche|wöchentlich)\b/i,7,'jede Woche'],[/\b(jeden monat|monatlich)\b/i,'m','jeden Monat'],[/\b(jeden tag|täglich)\b/i,1,'jeden Tag']];
-$('go').onclick=()=>{let q=$('q').value,rep=null;for(const x of REP)if(x[0].test(q)){rep=x;q=q.replace(x[0],' ');break}const r=parse(q,new Date());if(!r){$('msg').textContent='Bitte mit Datum, z. B. „19.12. 7 Uhr Baustelle“.';return}
+const note=NOTE.test(s);let time='';
+if(!note)for(const y of s.matchAll(RT)){if(!((y[1]&&/^(um|ab|gegen|во|в|об|о)$/i.test(y[1]))||y[3]||y[4]||y[5]||y[6]||y[7]))continue;
+let q1=y[5]||y[6],q2=y[10]||y[11];if(!q1&&q2&&+y[2]<=+y[7])q1=q2;time=hh(y[2],y[3],q1)+(y[7]?'–'+hh(y[7],y[8],q2):'');s=s.slice(0,y.index)+' '+s.slice(y.index+y[0].length);break}
+if(note){s=s.replace(NOTE,' ');const t=s.split(/[,;.!?\n]+|\s+(?:und dann|а потом|потом|потім)\s+/i).map(v=>v.replace(/^[\s:–-]+|\s+$/g,'')).filter(Boolean);return t.length?{d:iso(d),note:t.map(v=>'• '+v[0].toUpperCase()+v.slice(1)).join('\n')}:null}
+const t=s.replace(/(?<![\p{L}])(?:neuer\s+)?termin(?![\p{L}])/iu,' ').replace(/\s+/g,' ').replace(/^[\s,.:–-]+|[\s,.:–-]+$/g,'');return t?{d:iso(d),time,t}:null}
+const REP=[[/(?<![\p{L}])(jede zweite woche|alle (?:zwei|2) wochen|zweiwöchentlich|каждые (?:две|2) недели|раз в (?:две|2) недели|кожні (?:два|2) тижні|раз на (?:два|2) тижні)(?![\p{L}])/iu,14,'jede 2. Woche'],
+[/(?<![\p{L}])(jede dritte woche|alle (?:drei|3) wochen|каждые (?:три|3) недели|раз в (?:три|3) недели|кожні (?:три|3) тижні)(?![\p{L}])/iu,21,'jede 3. Woche'],
+[/(?<![\p{L}])(jede woche|wöchentlich|каждую неделю|еженедельно|щотижня|кожного тижня|кожен тиждень)(?![\p{L}])/iu,7,'jede Woche'],
+[/(?<![\p{L}])(jeden monat|monatlich|каждый месяц|ежемесячно|щомісяця|кожного місяця)(?![\p{L}])/iu,'m','jeden Monat'],
+[/(?<![\p{L}])(jeden tag|täglich|каждый день|ежедневно|щодня|кожного дня)(?![\p{L}])/iu,1,'jeden Tag']];
+const REV=new RegExp('(?<![\\p{L}])((?:jeden|jede|каждый|каждую|каждое|кожного|кожен|кожну)\\s+)(?:'+WRX+')(?![\\p{L}])','iu');
+const repOf=q=>{for(const x of REP)if(x[0].test(q))return [x,q.replace(x[0],' ')];const m=q.match(REV);return m?[REP[2],q.replace(m[1],' ')]:[null,q]};
+$('go').onclick=()=>{const [rep,q]=repOf($('q').value),r=parse(q,new Date());if(!r){$('msg').textContent='Bitte mit Datum, z. B. „19.12. 7 Uhr Baustelle“.';return}
 if(r.note)data.days[r.d]=[data.days[r.d],r.note].filter(Boolean).join('\n');else addEv(r.d,r.t,r.time,rep?rep[1]:0);
 save();$('q').value='';m=D(r.d);m.setDate(1);draw();$('msg').textContent='Gespeichert ✓ '+D(r.d).toLocaleDateString('de')+' '+(r.note?'\n'+r.note:r.time+' '+r.t+(rep?' 🔁 '+rep[2]:''))};
 const pop=el('div');pop.id='pop';pop.hidden=true;document.body.append(pop);
@@ -175,8 +196,8 @@ t2=setTimeout(()=>{if(!got){try{r.abort()}catch(e){}r.onend();fail()}},8000);try
 $('mic').innerHTML=MIC;const PH=$('q').placeholder;$('q').addEventListener('blur',()=>$('q').placeholder=PH);
 $('mic').onclick=()=>listen($('q'),$('mic'),false,()=>{$('q').placeholder='↘ Jetzt unten rechts auf der Tastatur das Mikrofon antippen';toast('Tippe unten rechts auf der Tastatur auf das Mikrofon',4500)});
 function addText(d,txt){const x=D(d),pre=x.getDate()+'.'+(x.getMonth()+1)+'.'+x.getFullYear()+' ';txt=txt.trim();if(!txt)return 0;
-const lines=/^notiz/i.test(txt)?[txt]:txt.split(/\n+/).map(v=>v.trim()).filter(Boolean);let n=0;
-for(let q of lines){let rp=null;for(const r of REP)if(r[0].test(q)){rp=r;q=q.replace(r[0],' ');break}const r=parse(pre+q,new Date());if(!r)continue;
+const lines=/^\s*(?:notiz|заметк|замітк|нотатк)/iu.test(txt)?[txt]:txt.split(/\n+/).map(v=>v.trim()).filter(Boolean);let n=0;
+for(const line of lines){const [rp,q]=repOf(line),r=parse(pre+q,new Date());if(!r)continue;
 if(r.note)data.days[r.d]=[data.days[r.d],r.note].filter(Boolean).join('\n');else addEv(r.d,r.t,r.time,rp?rp[1]:0);n++}return n}
 function textMenu(d,talk){unpick();pop.textContent='';pop.hidden=false;pop.className='top';const card=el('div',null,'card');pop.append(card);
 const w=el('div',null,'tw2'),a=el('textarea'),mb=el('button',null,'inmic'),close=()=>{pop.hidden=true;pop.className='';if(mb._r)try{mb._r.abort()}catch(e){}};
