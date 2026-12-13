@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kalender"><title>Mein Kalender</title>
 <style>:root{--bg:#f5f6f8;--c:#fff;--t:#17191e;--m:#667;--a:#2563eb;color-scheme:light dark}@media(prefers-color-scheme:dark){:root{--bg:#111317;--c:#1c1f26;--t:#eef0f4;--m:#9aa;--a:#6ea0ff}}
-*{box-sizing:border-box}body{margin:0 auto;max-width:640px;padding:calc(env(safe-area-inset-top) + 14px) 6px 55vh;background:var(--bg);color:var(--t);font:16px system-ui}
+*{box-sizing:border-box}body{margin:0 auto;max-width:640px;padding:calc(env(safe-area-inset-top) + 14px) 6px calc(env(safe-area-inset-bottom) + 8px);background:var(--bg);color:var(--t);font:16px system-ui}
 button,input,textarea{font:16px system-ui;color:var(--t);background:var(--c);border:1px solid #8884;border-radius:10px;padding:10px}
 summary{font-weight:600;padding:12px 0;color:var(--a)}#qm{float:right;width:44px;height:44px;padding:0;border-radius:50%}
 .bar{display:flex;gap:6px;align-items:center;justify-content:space-between;margin-bottom:8px}.tabs>*{flex:1}h1{font-size:1.3rem;margin:0}#vm.on,#vt.on,#vy.on{background:var(--a);color:var(--bg)}
@@ -26,7 +26,9 @@ input::-webkit-date-and-time-value{text-align:left}
 #g button{scroll-margin-bottom:170px}#g button.sel{outline:3px solid var(--a);outline-offset:-1px;background:#2563eb44}
 #s .top{position:sticky;top:-10px;z-index:2;background:var(--c);display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
 #s .top button{background:var(--a);color:var(--bg);font-weight:700;padding:8px 18px;flex:none}
-#toast{position:fixed;z-index:10;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 12px);background:#16a34a;color:#fff;padding:10px 18px;border-radius:20px;white-space:nowrap}#toast[hidden]{display:none}</style></head><body>
+#toast{position:fixed;z-index:10;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 12px);background:#16a34a;color:#fff;padding:10px 18px;border-radius:20px;white-space:nowrap}#toast[hidden]{display:none}
+body:has(#mini2:not([hidden])){padding-bottom:180px}body:has(#s:not([hidden])){padding-bottom:47vh}</style></head><body>
+<div style="text-align:center;margin-bottom:10px"><div id="hi"></div><input id="nameIn" placeholder="Wie heißt du?" maxlength="30" enterkeyhint="done" style="text-align:center" hidden></div>
 <div class="bar"><button id="p">‹</button><h1 id="h"></h1><button id="n">›</button></div>
 <div class="bar tabs"><button id="vt">Tage</button><button id="vm">Monat</button><button id="vy">Jahr</button><button id="st" style="flex:0 0 48px" aria-label="Einstellungen">⚙️</button></div><div id="set" class="day" hidden><h2>Einstellungen</h2><button id="ex">Termine speichern</button> <button id="im">Termine importieren</button></div><input type="file" id="file" accept=".json,.txt" hidden>
 <div class="bar"><input id="q" placeholder="19.12. 7 bis 20 Uhr Baustelle" style="min-width:0;flex:3"><button id="go" style="flex:1">Eintragen</button></div><div id="msg" style="font-size:.85rem;white-space:pre-wrap;margin-bottom:6px"></div>
@@ -131,6 +133,12 @@ const due=()=>{$('rem').hidden=!(data.ev.length&&Date.now()-get('bk')>6048e5)};
 const backup=async()=>{const name='kalender-sicherung-'+iso(new Date())+'.txt',f=new File([JSON.stringify(data)],name,{type:'text/plain'});
 try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else{const a=el('a');a.href=URL.createObjectURL(f);a.download=name;a.click();toast('Schau in Dateien → Downloads');return}put('bk',Date.now());due();toast('Sicherung weitergegeben ✓')}catch(e){if(e.name!=='AbortError')toast('Speichern ging nicht')}};
 $('ex').onclick=$('rem').onclick=backup;due();document.addEventListener('visibilitychange',due);
+document.addEventListener('click',e=>{const t=e.target;if(t&&t.closest&&!t.closest('#set,#st'))$('set').hidden=true},true);
+const greet=()=>{let n='';try{n=localStorage.getItem('name')||''}catch(e){}$('hi').textContent=n?'Shalom, '+n:'';$('hi').hidden=!n;$('nameIn').hidden=!!n};
+$('nameIn').onchange=()=>{try{localStorage.setItem('name',$('nameIn').value.trim())}catch(e){}greet()};
+$('nameIn').onkeydown=e=>{if(e.key==='Enter')$('nameIn').blur()};
+$('hi').onclick=()=>{$('nameIn').value=$('hi').textContent.slice(8);$('hi').hidden=true;$('nameIn').hidden=false;$('nameIn').focus()};
+$('nameIn').onblur=greet;greet();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 draw();
 </script></body></html>
