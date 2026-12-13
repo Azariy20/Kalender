@@ -1,7 +1,7 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kalender"><title>Mein Kalender</title>
 <style>:root{--bg:#f5f6f8;--c:#fff;--t:#17191e;--m:#667;--a:#2563eb;color-scheme:light dark}@media(prefers-color-scheme:dark){:root{--bg:#111317;--c:#1c1f26;--t:#eef0f4;--m:#9aa;--a:#6ea0ff}}
 *{box-sizing:border-box}body{margin:0 auto;max-width:640px;padding:calc(env(safe-area-inset-top) + 14px) 6px 55vh;background:var(--bg);color:var(--t);font:16px system-ui}
-button,input,textarea,select{font:16px system-ui;color:var(--t);background:var(--c);border:1px solid #8884;border-radius:10px;padding:10px}
+button,input,textarea{font:16px system-ui;color:var(--t);background:var(--c);border:1px solid #8884;border-radius:10px;padding:10px}
 summary{font-weight:600;padding:12px 0;color:var(--a)}#qm{float:right;width:44px;height:44px;padding:0;border-radius:50%}
 .bar{display:flex;gap:6px;align-items:center;justify-content:space-between;margin-bottom:8px}.tabs>*{flex:1}h1{font-size:1.3rem;margin:0}#vm.on,#vt.on,#vy.on{background:var(--a);color:var(--bg)}
 #g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.wd{text-align:center;color:var(--m);font-size:.75rem}
@@ -11,12 +11,12 @@ summary{font-weight:600;padding:12px 0;color:var(--a)}#qm{float:right;width:44px
 .ev{border-left:4px solid var(--k);padding-left:8px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}.ev small{display:block;color:var(--m)}.ev button{padding:1px 6px;font-size:.72rem;margin:2px 4px 0 0}
 #s{position:fixed;left:0;right:0;bottom:0;height:45vh;overflow:auto;overscroll-behavior:contain;background:var(--c);border-top:2px solid var(--a);padding:10px 12px calc(12px + env(safe-area-inset-bottom))}#s[hidden],#set[hidden]{display:none}
 #s::before{content:'';display:block;width:48px;height:5px;border-radius:3px;background:var(--m);margin:0 auto 10px}
-#s textarea,#s input,#s select{width:100%;margin:4px 0}#s small{display:block;color:var(--m);margin-top:6px}
+#s textarea,#s input{width:100%;margin:4px 0}
 #g.year{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#g.year button{min-height:0;padding:6px 4px;overflow:visible}#g.year b{font-size:.85rem;color:var(--a);margin-bottom:4px}
 .mini{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:.55rem;line-height:1.7}#g .mini span{border:0;margin:0;padding:0;border-radius:4px}#g .mini .has{background:#7c3aed55}#g .mini .now{background:var(--a);color:var(--bg)}</style></head><body>
 <div class="bar"><button id="p">‹</button><h1 id="h"></h1><button id="n">›</button></div>
-<div class="bar tabs"><button id="vt">Tage</button><button id="vm">Monat</button><button id="vy">Jahr</button><button id="st" style="flex:0 0 48px" aria-label="Einstellungen">⚙️</button></div><div id="set" class="day" hidden><h2>Einstellungen</h2><button id="im">Termine importieren</button> <button id="ex">Termine exportieren</button></div><input type="file" id="file" accept=".json" hidden>
-<div class="bar"><input id="q" placeholder="19.12. 7 bis 20 Uhr Baustelle oder jeden Dienstag 19 Uhr Chorprobe" style="min-width:0;flex:3"><button id="go" style="flex:1">Eintragen</button></div><div id="msg" style="font-size:.85rem;white-space:pre-wrap;margin-bottom:6px"></div>
+<div class="bar tabs"><button id="vt">Tage</button><button id="vm">Monat</button><button id="vy">Jahr</button><button id="st" style="flex:0 0 48px" aria-label="Einstellungen">⚙️</button></div><div id="set" class="day" hidden><h2>Einstellungen</h2><button id="im">Termine importieren</button></div><input type="file" id="file" accept=".json" hidden>
+<div class="bar"><input id="q" placeholder="19.12. 7 bis 20 Uhr Baustelle" style="min-width:0;flex:3"><button id="go" style="flex:1">Eintragen</button></div><div id="msg" style="font-size:.85rem;white-space:pre-wrap;margin-bottom:6px"></div>
 <div id="g"></div><div id="l"></div><div id="s" hidden></div>
 <script>
 const $=i=>document.getElementById(i),iso=d=>d.toLocaleDateString('sv'),D=s=>new Date(s+'T12:00');
@@ -24,11 +24,7 @@ let data={ev:[],days:{}},view='m',m=new Date();m.setDate(1);
 try{data=JSON.parse(localStorage.getItem('kal'))||data}catch(e){}
 const save=()=>{try{localStorage.setItem('kal',JSON.stringify(data))}catch(e){alert('Speichern ging nicht')}};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
-const btn=(t,f)=>{const b=el('button',t);b.onclick=f;return b};
-const WD=['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'];
-// Ein Termin gilt an Tag d, wenn er einmalig genau dort liegt oder die Wiederholungsregel passt
-const occurs=(e,d)=>{if(!e.rep)return e.d===d;if(d<e.d||(e.rep.until&&d>e.rep.until))return false;const a=D(e.d),b=D(d);return e.rep.f==='w'?a.getDay()===b.getDay():e.rep.f==='m'?a.getDate()===b.getDate():a.getDate()===b.getDate()&&a.getMonth()===b.getMonth()};
-const of=d=>data.ev.filter(e=>occurs(e,d)).sort((a,b)=>a.time.localeCompare(b.time));
+const of=d=>data.ev.filter(e=>e.d===d).sort((a,b)=>a.time.localeCompare(b.time));
 const color=t=>/^schule/i.test(t)?'#d97706':/urlaub/i.test(t)?'#16a34a':/helferrat|chorprobe|gebetsstunde/i.test(t)?'#2563eb':/advent|weihnachtst|heiligabend|silvester|neujahr|oster|pfingst|karfreitag|rosenmontag|muttertag|himmelfahrt|fronleichnam|allerheiligen|einheit|^1\. mai/i.test(t)?'#dc2626':'#7c3aed';
 const tag=(tx,k)=>{const x=el('span',tx);x.style.setProperty('--k',k);return x};
 function draw(){$('vm').className=view==='m'?'on':'';$('vy').className=view==='y'?'on':'';$('vt').className=view==='t'?'on':'';const k=iso(m).slice(0,7),today=iso(new Date());$('h').textContent=m.toLocaleDateString('de',{month:'long',year:'numeric'});
@@ -46,45 +42,34 @@ if(view==='m'){const c=el('button');c.append(el('b',i));ev.forEach(e=>c.append(t
 else if(d>=today&&(ev.length||note)){const c=el('div',null,'day');c.append(el('h2',D(d).toLocaleDateString('de',{weekday:'long',day:'numeric',month:'long'})+(d===today?' · Heute':'')));
 const row=(t,sub,k)=>{const v=el('div',null,'ev');v.style.setProperty('--k',k);v.append(el('b',t),el('small',sub));c.append(v)};
 ev.forEach(e=>row(e.t,(e.time||'ganztägig')+(e.note?'\n'+e.note:''),color(e.t)));if(note)row('Tagesnotiz',note,'#0891b2');c.onclick=()=>sheet(d);l.append(c)}}}
-// Auswahl für Wiederholung: Feld für die Regel plus optionales Enddatum
-const repBox=cur=>{const sel=el('select');[['','Einmalig'],['w','Wöchentlich'],['m','Monatlich'],['y','Jährlich']].forEach(([v,l])=>{const o=el('option',l);o.value=v;sel.append(o)});sel.value=cur?cur.f:'';const u=el('input');u.type='date';u.value=cur?cur.until||'':'';const get=()=>sel.value?{f:sel.value,until:u.value||undefined}:undefined;return{sel,u,get}};
-// Bestehenden Termin bearbeiten
-function editEv(e,d,x){x.textContent='';const t=el('input');t.value=e.t;const dt=el('input');dt.type='date';dt.value=e.d;const z=el('input');z.type='time';z.value=e.time||'';const rb=repBox(e.rep);
-x.append(el('small','Titel'),t,el('small','Datum (bei Wiederholung: erster Termin)'),dt,el('small','Uhrzeit'),z,el('small','Wiederholung'),rb.sel,el('small','bis (optional)'),rb.u,btn('Speichern',()=>{if(!t.value.trim())return;Object.assign(e,{t:t.value.trim(),time:z.value,d:dt.value||e.d,rep:rb.get()});save();draw();sheet(e.d)}),btn('Abbrechen',()=>{draw();sheet(d)}));t.focus()}
-function sheet(d){const s=$('s');s.textContent='';s.hidden=false;
+const addEv=(d,t,time,rep)=>{const id=rep?'r'+Date.now():undefined;for(let i=0;i<(rep?27:1);i++){const x=D(d);x.setDate(x.getDate()+14*i);data.ev.push({d:iso(x),t,time,note:'',r:id})}};
+function sheet(d){const s=$('s');s.textContent='';s.hidden=false;const btn=(t,f)=>{const b=el('button',t);b.onclick=f;return b};
 s.append(el('b',D(d).toLocaleDateString('de',{weekday:'long',day:'numeric',month:'long'})),);
-const RL={w:'wöchentlich',m:'monatlich',y:'jährlich'};
-for(const e of of(d)){const x=el('div',(e.time?e.time+' ':'')+e.t+(e.rep?' · '+RL[e.rep.f]+(e.rep.until?' bis '+D(e.rep.until).toLocaleDateString('de'):''):'')+(e.note?'\n'+e.note:'')+'\n','ev');x.style.setProperty('--k',color(e.t));
-x.append(btn('✏️ Bearbeiten',()=>editEv(e,d,x)),btn('📝 Notiz',()=>{x.textContent=e.t;const a=el('textarea');a.value=e.note;a.oninput=()=>{e.note=a.value;save()};x.append(a,btn('Fertig',()=>{draw();sheet(d)}));a.focus()}),btn('🗑',function(){if(this.textContent==='🗑'){this.textContent='Wirklich löschen?';return}data.ev.splice(data.ev.indexOf(e),1);save();draw();sheet(d)}));s.append(x)}
+for(const e of of(d)){const x=el('div',(e.time?e.time+' ':'')+e.t+(e.note?'\n'+e.note:'')+'\n','ev');x.style.setProperty('--k',color(e.t));x.append(btn('📝 Notiz',()=>{x.textContent=e.t;const a=el('textarea');a.value=e.note;a.oninput=()=>{e.note=a.value;save()};x.append(a,btn('Fertig',()=>{draw();sheet(d)}));a.focus()}),btn('🗑',function(){if(this.textContent==='🗑'){this.textContent='Wirklich löschen?';return}data.ev.splice(data.ev.indexOf(e),1);save();draw();sheet(d)}));if(e.r)x.append(btn('🗑 Diesen und alle folgenden',function(){if(!this.dataset.ok){this.dataset.ok=1;this.textContent='Wirklich alle folgenden löschen?';return}data.ev=data.ev.filter(v=>v.r!==e.r||v.d<e.d);save();draw();sheet(d)}));s.append(x)}
 const a=el('textarea');a.placeholder='Notiz für den Tag';a.rows=3;a.value=data.days[d]||'';a.oninput=()=>{data.days[d]=a.value;save()};a.onchange=draw;
-const t=el('input');t.placeholder='Neuer Termin';const z=el('input');z.type='time';const rb=repBox(null);
-s.append(a,t,z,el('small','Wiederholung'),rb.sel,el('small','bis (optional)'),rb.u,btn('Termin speichern',()=>{if(!t.value.trim())return;const ev={d,t:t.value.trim(),time:z.value,note:''};const r=rb.get();if(r)ev.rep=r;data.ev.push(ev);save();draw();sheet(d)}))}
+const t=el('input');t.placeholder='Neuer Termin';const z=el('input');z.type='time';
+const w=el('input');w.type='checkbox';w.style.width='auto';const wl=el('label');wl.style.display='block';wl.append(w,' Jede zweite Woche wiederholen');
+s.append(a,t,z,wl,btn('Termin speichern',()=>{if(!t.value.trim())return;addEv(d,t.value.trim(),z.value,w.checked);save();draw();sheet(d)}))}
 const step=x=>{if(view==='y')m.setFullYear(m.getFullYear()+x);else m.setMonth(m.getMonth()+x);draw()};
 $('p').onclick=()=>step(-1);$('n').onclick=()=>step(1);
 $('vy').onclick=()=>{view='y';$('s').hidden=true;draw()};
 $('vm').onclick=()=>{view='m';draw()};$('vt').onclick=()=>{view='t';m=new Date();m.setDate(1);$('s').hidden=true;draw()};
 $('im').onclick=()=>$('file').click();
-// Export: alle Termine und Tagesnotizen als JSON, gleiches Format wie der Import
-$('ex').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='kalender-'+iso(new Date())+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $('file').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(!Array.isArray(j.ev))throw 0;if(data.ev.length&&!confirm('Vorhandene Einträge ersetzen?'))return;data={ev:j.ev,days:j.days||{}};save();draw()}catch(x){alert('Datei passt nicht')}e.target.value=''};
 $('st').onclick=()=>$('set').hidden=!$('set').hidden;
 const MON=['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'];
-function parse(q,now){let s=q.trim(),d=null,x,rep=null;const today=new Date(now);today.setHours(12,0,0,0);
+function parse(q,now){let s=q.trim(),d=null,x;const today=new Date(now);today.setHours(12,0,0,0);
 const make=(day,mon,y)=>{let r=new Date(y||today.getFullYear(),mon,day,12);if(r.getMonth()!==mon)return null;if(!y&&r<today)r.setFullYear(r.getFullYear()+1);return r};
 const take=m=>s=s.replace(m,' ');
-// "jeden Dienstag" → wöchentlich, erster Termin ist der nächste passende Wochentag
-if(x=s.match(/\bjeden\s+(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/i)){const wd=WD.indexOf(x[1].toLowerCase());rep={f:'w'};take(x[0]);d=new Date(today);d.setDate(d.getDate()+(wd-d.getDay()+7)%7)}
-else if(x=s.match(new RegExp('(?:\\b(?:am|für den|für)\\s+)?\\b(\\d{1,2})\\.\\s*(?:(\\d{1,2})(?!\\d)\\.?|('+MON.join('|')+'))(?:\\s*(\\d{4}))?','i'))){d=make(+x[1],x[2]?x[2]-1:MON.indexOf(x[3].toLowerCase()),+x[4]);take(x[0])}
+if(x=s.match(new RegExp('(?:\\b(?:am|für den|für)\\s+)?\\b(\\d{1,2})\\.\\s*(?:(\\d{1,2})(?!\\d)\\.?|('+MON.join('|')+'))(?:\\s*(\\d{4}))?','i'))){d=make(+x[1],x[2]?x[2]-1:MON.indexOf(x[3].toLowerCase()),+x[4]);take(x[0])}
 else if(x=s.match(/(?:^|\s)(?:für\s+)?(heute|übermorgen|morgen)(?=\s|[,.:]|$)/i)){d=new Date(today);d.setDate(d.getDate()+{heute:0,morgen:1,'übermorgen':2}[x[1].toLowerCase()]);take(x[0])}
 if(!d)return null;
-if(!rep&&(x=s.match(/\bjeden\s+monat\b/i))){rep={f:'m'};take(x[0])}
-else if(!rep&&(x=s.match(/\bjedes\s+jahr\b/i))){rep={f:'y'};take(x[0])}
 const note=/\bnotiz(en)?\b/i.test(s);let time='';
 if(!note&&(x=s.match(/(?:\b(?:von|um|ab)\s+)?\b(2[0-3]|[01]?\d)(?:[:.]([0-5]\d))?\s*(?:uhr\s*)?(?:(?:bis|-|–)\s*(2[0-3]|[01]?\d)(?:[:.]([0-5]\d))?\s*(?:uhr)?|uhr|(?<=:\d\d))/i))){const f=(h,m)=>String(h).padStart(2,'0')+':'+(m||'00');time=f(x[1],x[2])+(x[3]?'–'+f(x[3],x[4]):'');take(x[0])}
 if(note){s=s.replace(/\b(neue\s+)?notiz(en)?\b/i,' ');const t=s.split(/[,;.!?\n]+|\s+und dann\s+/).map(v=>v.replace(/^[\s:–-]+|\s+$/g,'')).filter(Boolean);return t.length?{d:iso(d),note:t.map(v=>'• '+v[0].toUpperCase()+v.slice(1)).join('\n')}:null}
-const t=s.replace(/\b(neuer\s+)?termin\b/i,' ').replace(/\s+/g,' ').replace(/^[\s,.:–-]+|[\s,.:–-]+$/g,'');return t?{d:iso(d),time,t,rep}:null}
-$('go').onclick=()=>{const r=parse($('q').value,new Date());if(!r){$('msg').textContent='Bitte mit Datum, z. B. „19.12. 7 Uhr Baustelle“ oder „jeden Dienstag 19 Uhr Chorprobe“.';return}
-if(r.note)data.days[r.d]=[data.days[r.d],r.note].filter(Boolean).join('\n');else data.ev.push({d:r.d,t:r.t,time:r.time,note:'',...(r.rep?{rep:r.rep}:{})});
+const t=s.replace(/\b(neuer\s+)?termin\b/i,' ').replace(/\s+/g,' ').replace(/^[\s,.:–-]+|[\s,.:–-]+$/g,'');return t?{d:iso(d),time,t}:null}
+$('go').onclick=()=>{const re=/\s*\b(jede zweite woche|alle (zwei|2) wochen)\b/i,rep=re.test($('q').value),r=parse($('q').value.replace(re,''),new Date());if(!r){$('msg').textContent='Bitte mit Datum, z. B. „19.12. 7 Uhr Baustelle“.';return}
+if(r.note)data.days[r.d]=[data.days[r.d],r.note].filter(Boolean).join('\n');else addEv(r.d,r.t,r.time,rep);
 save();$('q').value='';m=D(r.d);m.setDate(1);draw();$('msg').textContent='Gespeichert ✓ '+D(r.d).toLocaleDateString('de')+' '+(r.note?'\n'+r.note:r.time+' '+r.t)};
 let y=null;$('s').addEventListener('touchstart',e=>{y=$('s').scrollTop>0?null:e.touches[0].clientY},{passive:true});
 $('s').addEventListener('touchend',e=>{if(y!==null&&e.changedTouches[0].clientY-y>60){$('s').hidden=true;draw()}y=null},{passive:true});
