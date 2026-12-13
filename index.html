@@ -29,7 +29,7 @@ input::-webkit-date-and-time-value{text-align:left}
 #toast{position:fixed;z-index:10;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 12px);background:#16a34a;color:#fff;padding:10px 18px;border-radius:20px;white-space:nowrap}#toast[hidden]{display:none}
 body:has(#mini2:not([hidden])){padding-bottom:180px}body:has(#s:not([hidden])){padding-bottom:47vh}
 .bar{margin-bottom:6px}body>.bar button,body>.bar input{padding-top:7px;padding-bottom:7px}h1{line-height:1.2}
-#g button{min-height:0}#pop .dz{color:#dc2626;font-weight:600}#pop p{margin:8px 0 0;font-size:.85rem;color:var(--m)}</style></head><body>
+#g button{min-height:0}#pop .dz{color:#dc2626;font-weight:600}#pop p{margin:8px 0 0;font-size:.85rem;color:var(--m)}#pop label{display:block;font-size:.8rem;color:var(--m);margin-top:8px}#pop label input,#pop label textarea{display:block;width:100%;margin-top:3px}#pop input{-webkit-appearance:none;appearance:none;min-height:44px;min-width:0;text-align:left}#pop .two{display:flex;gap:8px}#pop .two label{flex:1;min-width:0}#pop .ok{background:var(--a);color:var(--bg);font-weight:700;text-align:center}#pop .err{color:#dc2626}</style></head><body>
 <div style="text-align:center;margin-bottom:4px"><div id="hi"></div><input id="nameIn" placeholder="Wie heißt du?" maxlength="30" enterkeyhint="done" style="text-align:center" hidden></div>
 <div class="bar"><button id="p">‹</button><h1 id="h"></h1><button id="n">›</button></div>
 <div class="bar tabs"><button id="vt">Tage</button><button id="vm">Monat</button><button id="vy">Jahr</button><button id="st" style="flex:0 0 48px" aria-label="Einstellungen">⚙️</button></div><div id="set" class="day" hidden><h2>Einstellungen</h2><button id="ex">Termine speichern</button> <button id="im">Termine importieren</button></div><input type="file" id="file" accept=".json,.txt" hidden>
@@ -88,7 +88,7 @@ c.scrollIntoView&&c.scrollIntoView({block:'nearest'})}
 let tt;const toast=x=>{const e=$('toast');e.textContent=x;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,2500)};
 function sheet(d){if($('mini2'))$('mini2').hidden=true;const s=$('s');s.textContent='';s.hidden=false;const btn=(t,f)=>{const b=el('button',t);b.onclick=f;return b};
 s.append(el('b',D(d).toLocaleDateString('de',{weekday:'long',day:'numeric',month:'long'})),);
-for(const e of of(d)){const x=el('div',(e.time?e.time+' ':'')+e.t+(e.r?' 🔁':'')+(e.note?'\n'+e.note:'')+'\n','ev');x.style.setProperty('--k',color(e.t));x.append(btn('📝 Notiz',()=>{x.textContent=e.t;const a=el('textarea');a.value=e.note;a.oninput=()=>{e.note=a.value;save()};x.append(a,btn('Fertig',()=>{draw();sheet(d)}));a.focus()}),btn('🗑 Löschen',()=>delMenu(e,()=>sheet(d))));s.append(x)}
+for(const e of of(d)){const x=el('div',(e.time?e.time+' ':'')+e.t+(e.r?' 🔁':'')+(e.note?'\n'+e.note:'')+'\n','ev');x.style.setProperty('--k',color(e.t));x.append(btn('📝 Notiz',()=>{x.textContent=e.t;const a=el('textarea');a.value=e.note;a.oninput=()=>{e.note=a.value;save()};x.append(a,btn('Fertig',()=>{draw();sheet(d)}));a.focus()}),btn('✏️ Bearbeiten',()=>editMenu(e,nd=>sheet(nd))),btn('🗑 Löschen',()=>delMenu(e,()=>sheet(d))));s.append(x)}
 const a=el('textarea');a.placeholder='Notiz für den Tag';a.rows=3;a.value=data.days[d]||'';a.oninput=()=>{data.days[d]=a.value;save()};a.onchange=draw;
 const t=el('input');t.placeholder='Neuer Termin';const z=el('input');z.type='time';
 const field=(name,node)=>{const l=el('label',name);l.style.cssText='display:block;font-size:.8rem;margin-top:6px';l.append(node);return l};
@@ -130,13 +130,37 @@ const it=(t,f)=>{const b=el('button',t,'dz');b.onclick=()=>{f(e);save();close();
 if(e.r){card.append(el('p','Das ist ein Serientermin. Was soll gelöscht werden?'));it('Nur diesen Termin',delOne);it('Diesen und alle folgenden',delNext);it('Alle Termine dieser Serie',delAll)}
 else{card.append(el('p','Diesen Termin wirklich löschen?'));it('Ja, löschen',delOne)}
 const c=el('button','Abbrechen');c.onclick=close;card.append(c)}
+function editApply(e,mode,t,time,delta){const sh=d=>{const x=D(d);x.setDate(x.getDate()+delta);return iso(x)};
+if(mode==='one'||!e.r){e.t=t;e.time=time;if(delta)e.d=sh(e.d);return}
+const old=data.rs[e.r],from=mode==='all'?'':e.d,list=data.ev.filter(v=>v.r===e.r&&v.d>=from);let id=e.r;
+if(old&&from&&from>old.d){id='r'+Date.now();const p=D(from);p.setDate(p.getDate()-1);data.rs[id]={d:sh(e.d),t,time,step:old.step,until:old.until?sh(old.until):'',upto:old.upto?sh(old.upto):''};old.until=iso(p)}
+else if(old){old.d=sh(old.d);old.t=t;old.time=time;if(old.until)old.until=sh(old.until);if(old.upto)old.upto=sh(old.upto)}
+for(const v of list){v.t=t;v.time=time;if(delta)v.d=sh(v.d);v.r=id}}
+function editMenu(e,after){unpick();pop.textContent='';pop.hidden=false;const card=el('div',null,'card');pop.append(card);const close=()=>pop.hidden=true;
+card.append(el('b','Termin bearbeiten'));
+const fld=(name,node,box)=>{const l=el('label',name);l.append(node);(box||card).append(l);return node};
+const inp=type=>{const i=el('input');if(type)i.type=type;return i};
+const [a0,b0]=(e.time||'').split('–');
+const t=fld('Termin',inp());t.value=e.t;
+const da=fld('Datum',inp('date'));da.value=e.d;
+const two=el('div',null,'two');card.append(two);const z1=fld('Von',inp('time'),two),z2=fld('Bis (optional)',inp('time'),two);z1.value=a0||'';z2.value=b0||'';
+const no=fld('Notiz',el('textarea'));no.rows=2;no.value=e.note||'';
+const err=el('p',null,'err');
+const go=mode=>{const nt=t.value.trim(),nd=da.value;if(!nt||!nd){err.textContent='Bitte Termin und Datum eingeben.';return}
+if(z1.value&&z2.value&&z2.value<=z1.value){err.textContent='„Bis“ muss nach „Von“ liegen.';return}
+const tm=z1.value?(z2.value?z1.value+'–'+z2.value:z1.value):'',delta=Math.round((D(nd)-D(e.d))/864e5);
+editApply(e,mode,nt,tm,delta);e.note=no.value;save();close();m=D(e.d);m.setDate(1);draw();if(after)after(e.d);toast('Termin geändert ✓')};
+const b=(txt,f,cls)=>{const x=el('button',txt,cls);x.onclick=f;card.append(x)};
+if(e.r){card.append(el('p','Das ist ein Serientermin. Für welche Termine gilt die Änderung?'));b('Nur diesen Termin',()=>go('one'),'ok');b('Diesen und alle folgenden',()=>go('next'),'ok');b('Alle Termine dieser Serie',()=>go('all'),'ok')}
+else b('✓ Speichern',()=>go('one'),'ok');
+card.append(err);b('Abbrechen',close);t.focus()}
 function menu(d,ev){unpick();pop.textContent='';pop.hidden=false;const card=el('div');card.className='card';pop.append(card);
 const item=(t,f,k)=>{const b=el('button',t);if(k)b.style.borderLeft='4px solid '+k;b.onclick=f;card.append(b);return b};const close=()=>pop.hidden=true;
 card.append(el('b',D(d).toLocaleDateString('de',{weekday:'long',day:'numeric',month:'long'})+(ev?' · '+ev.t:'')));
 const open=q=>{close();sheet(d);const f=$('s').querySelector(q);if(f){f.focus();f.scrollIntoView({block:'nearest'})}};
 if(!ev){for(const e of of(d))item((e.time?e.time+' ':'')+e.t,()=>menu(d,e),color(e.t));item('＋ Neuer Termin',()=>open('input[placeholder="Neuer Termin"]'));item('📝 Notiz für den Tag',()=>open('textarea'))}
 else{item('📝 Notiz zum Termin',()=>{close();sheet(d);const i=of(d).indexOf(ev),b=[...$('s').querySelectorAll('.ev')][i]?.querySelector('button');if(b)b.click()});
-item('🗑 Löschen …',()=>delMenu(ev),'#dc2626');item('‹ Zurück',()=>menu(d))}}
+item('✏️ Bearbeiten',()=>editMenu(ev));item('🗑 Löschen …',()=>delMenu(ev),'#dc2626');item('‹ Zurück',()=>menu(d))}}
 pop.onclick=e=>{if(e.target===pop)pop.hidden=true};
 let hold,held=false,sx,sy;
 for(const id of ['g','l']){const box=$(id);
