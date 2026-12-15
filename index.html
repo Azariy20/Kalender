@@ -168,17 +168,25 @@ e.preventDefault();const tabs=['vt','vm','vy'],i=tabs.indexOf('v'+view)+(dx>0?-1
 const L=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},W=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
 const tg=async(m,q)=>{const r=await fetch('https://api.telegram.org/bot'+L('tgt')+'/'+m+'?'+new URLSearchParams(q||{}));return r.json()};
 const tgStatus=x=>$('tgs').textContent=x;
-function addText(q){const re=/\s*\b(jede zweite woche|alle (zwei|2) wochen)\b/i,rep=re.test(q),r=parse(q.replace(re,''),new Date());if(!r)return null;
-if(r.note)data.days[r.d]=[data.days[r.d],r.note].filter(Boolean).join('\n');else addEv(r.d,r.t,r.time,rep?14:0);save();return D(r.d).toLocaleDateString('de')+' '+(r.note?'Notiz: '+r.note:(r.time?r.time+' ':'')+r.t)}
+function addText(q,uid){const re=/\s*\b(jede zweite woche|alle (zwei|2) wochen)\b/i,rep=re.test(q),r=parse(q.replace(re,''),new Date());if(!r)return null;
+const n0=data.ev.length,prev=data.days[r.d]||null;if(r.note)data.days[r.d]=[prev,r.note].filter(Boolean).join('\n');else{addEv(r.d,r.t,r.time,rep?14:0);for(let i=n0;i<data.ev.length;i++)data.ev[i].tg=uid}W('tglast',JSON.stringify({uid,d:r.d,note:!!r.note,prev}));save();return D(r.d).toLocaleDateString('de')+' '+(r.note?'Notiz: '+r.note:(r.time?r.time+' ':'')+r.t)}
+function delText(q){q=q.replace(/^\s*(lösche|löschen|loesche)\b[:,]?\s*/i,'').trim();
+if(!q){let l;try{l=JSON.parse(L('tglast')||'null')}catch(e){}if(!l)return 'Es gibt nichts zum Löschen.';
+if(l.note){if(l.prev)data.days[l.d]=l.prev;else delete data.days[l.d]}else data.ev=data.ev.filter(v=>v.tg!==l.uid);W('tglast','');save();return '🗑 Gelöscht: '+(l.note?'Notiz vom ':'der zuletzt eingetragene Termin, ')+D(l.d).toLocaleDateString('de')}
+const note=/\bnotiz(en)?\b/i.test(q),r=parse(q.replace(/\bnotiz(en)?\b/i,' ')+' x',new Date());if(!r)return 'Zum Löschen bitte mit Datum, z. B. „lösche 19.12. Baustelle“.';
+if(note){if(!data.days[r.d])return 'An dem Tag gibt es keine Notiz.';delete data.days[r.d];save();return '🗑 Notiz gelöscht: '+D(r.d).toLocaleDateString('de')}
+const t=(r.t||'').replace(/\s*\bx$/,'').trim().toLowerCase(),hit=data.ev.filter(v=>v.d===r.d&&(!t||v.t.toLowerCase().includes(t)));
+if(!hit.length)return 'Keinen passenden Termin am '+D(r.d).toLocaleDateString('de')+' gefunden.';data.ev=data.ev.filter(v=>!hit.includes(v));save();return '🗑 Gelöscht: '+hit.map(v=>v.t).join(', ')+' am '+D(r.d).toLocaleDateString('de')}
 let syncing=false;
-async function sync(){if(syncing||!L('tgt')||!navigator.onLine)return;syncing=true;try{const j=await tg('getUpdates',{offset:L('tgoff')||0,timeout:0,allowed_updates:'["message","channel_post"]'});if(!j.ok){tgStatus('Telegram meldet einen Fehler. Stimmt der Token?');return}
+async function sync(){if(syncing||!L('tgt')||!navigator.onLine)return;syncing=true;try{const j=await tg('getUpdates',{offset:L('tgoff')||0,timeout:0,allowed_updates:'["message","channel_post"]'});if(!j.ok){tgStatus('Telegram: '+(j.description||j.error_code)+(j.error_code===401?' → Token falsch kopiert?':j.error_code===409?' → Bot hat noch einen anderen Zugang aktiv.':''));return}
 const msgs=j.result.map(u=>u.message||u.channel_post);if(!L('tgchat')){const last=[...msgs].reverse().find(x=>x&&x.text);if(last){W('tgchat',last.chat.id);tgStatus('Verbunden mit '+(last.chat.title||(last.from&&last.from.first_name)||'deinem Chat')+' ✓')}}
 let n=0;for(const u of j.result){W('tgoff',u.update_id+1);const m=u.message||u.channel_post;if(!m||!m.text||String(m.chat.id)!==L('tgchat'))continue;const priv=m.chat.type==='private';
 const say=x=>tg('sendMessage',{chat_id:m.chat.id,text:x}).catch(()=>{});
 if(/^\/start/.test(m.text)){if(priv)say('Hallo! Schick mir z. B. „19.12. 7 bis 20 Uhr Baustelle“ oder „Morgen Notiz Werkzeug mitnehmen“. Ich trage es in deinen Kalender ein, sobald du die App öffnest.');continue}
-const res=addText(m.text.replace(/@\w+/g,' '));if(res){n++;say('✓ Eingetragen: '+res)}else if(priv)say('Das habe ich nicht verstanden. Bitte mit Datum, z. B. „19.12. 7 Uhr Baustelle“.')}
-if(n){draw();toast(n+' Termin(e) von Telegram ✓')}}catch(e){}finally{syncing=false}}
-$('tgc').onclick=()=>{const t=$('tgt').value.trim();if(!t)return;W('tgt',t);W('tgchat','');W('tgoff','');$('tgt').value='';tgStatus('Verbinde … Schick dem Bot vorher eine Nachricht.');sync().then(()=>{if(!L('tgchat'))tgStatus('Noch keine Nachricht gefunden. Schick dem Bot „Hallo“ und tippe nochmal.')})};
+const clean=m.text.replace(/@\w+/g,' ');if(/^\s*(lösche|löschen|loesche)\b/i.test(clean)){say(delText(clean));n++;continue}
+const res=addText(clean,u.update_id);if(res){n++;say('✓ Eingetragen: '+res)}else if(priv)say('Das habe ich nicht verstanden. Bitte mit Datum, z. B. „19.12. 7 Uhr Baustelle“.')}
+if(n){draw();toast(n+' Termin(e) von Telegram ✓')}}catch(e){tgStatus('Keine Verbindung zu Telegram ('+(e&&e.message||'Fehler')+').')}finally{syncing=false}}
+$('tgc').onclick=()=>{const t=$('tgt').value.replace(/^.*?(\d{6,}:[\w-]{20,}).*$/s,'$1').replace(/\s/g,'').replace(/^bot/i,'');if(!t)return;W('tgt',t);W('tgchat','');W('tgoff','');$('tgt').value='';tgStatus('Verbinde … Schick dem Bot vorher eine Nachricht.');sync().then(()=>{if(!L('tgchat'))tgStatus('Noch keine Nachricht gefunden. Schick dem Bot „Hallo“ und tippe nochmal.')})};
 $('tgx').onclick=()=>{W('tgt','');W('tgchat','');W('tgoff','');tgStatus('Getrennt.')};
 if(L('tgt'))tgStatus(L('tgchat')?'Verbunden ✓':'Wartet auf deine erste Nachricht an den Bot.');
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});addEventListener('online',sync);setInterval(sync,30000);sync();
