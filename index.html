@@ -100,7 +100,7 @@ $('im').onclick=()=>$('file').click();
 $('file').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(!Array.isArray(j.ev))throw 0;if(data.ev.length&&!confirm('Vorhandene Einträge ersetzen?'))return;data={ev:j.ev,days:j.days||{}};save();draw()}catch(x){alert('Datei passt nicht')}e.target.value=''};
 $('st').onclick=()=>$('set').hidden=!$('set').hidden;
 const MON=['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'];
-function parse(q,now){let s=q.trim(),d=null,x;const today=new Date(now);today.setHours(12,0,0,0);
+function parse0(q,now){let s=q.trim(),d=null,x;const today=new Date(now);today.setHours(12,0,0,0);
 const make=(day,mon,y)=>{let r=new Date(y||today.getFullYear(),mon,day,12);if(r.getMonth()!==mon)return null;if(!y&&r<today)r.setFullYear(r.getFullYear()+1);return r};
 const take=m=>s=s.replace(m,' ');
 if(x=s.match(new RegExp('(?:\\b(?:am|für den|für)\\s+)?\\b(\\d{1,2})\\.\\s*(?:(\\d{1,2})(?!\\d)\\.?|('+MON.join('|')+'))(?:\\s*(\\d{4}))?','i'))){d=make(+x[1],x[2]?x[2]-1:MON.indexOf(x[3].toLowerCase()),+x[4]);take(x[0])}
@@ -110,7 +110,7 @@ const note=/\bnotiz(en)?\b/i.test(s);let time='';
 if(!note&&(x=s.match(/(?:\b(?:von|um|ab)\s+)?\b(2[0-3]|[01]?\d)(?:[:.]([0-5]\d))?\s*(?:uhr\s*)?(?:(?:bis|-|–)\s*(2[0-3]|[01]?\d)(?:[:.]([0-5]\d))?\s*(?:uhr)?|uhr|(?<=:\d\d))/i))){const f=(h,m)=>String(h).padStart(2,'0')+':'+(m||'00');time=f(x[1],x[2])+(x[3]?'–'+f(x[3],x[4]):'');take(x[0])}
 if(note){s=s.replace(/\b(neue\s+)?notiz(en)?\b/i,' ');const t=s.split(/[,;.!?\n]+|\s+und dann\s+/).map(v=>v.replace(/^[\s:–-]+|\s+$/g,'')).filter(Boolean);return t.length?{d:iso(d),note:t.map(v=>'• '+v[0].toUpperCase()+v.slice(1)).join('\n')}:null}
 const t=s.replace(/\b(neuer\s+)?termin\b/i,' ').replace(/\s+/g,' ').replace(/^[\s,.:–-]+|[\s,.:–-]+$/g,'');return t?{d:iso(d),time,t}:null}
-$('go').onclick=()=>{const re=/\s*\b(jede zweite woche|alle (zwei|2) wochen)\b/i,rep=re.test($('q').value),r=parse($('q').value.replace(re,''),new Date());if(!r){$('msg').textContent='Bitte mit Datum, z. B. „19.12. 7 Uhr Baustelle“.';return}
+$('go').onclick=()=>{const re=/\s*\b(jede zweite woche|alle (zwei|2) wochen)\b/i,qq=norm($('q').value),rep=re.test(qq),r=parse0(qq.replace(re,''),new Date());if(!r){$('msg').textContent='Bitte mit Datum, z. B. „19.12. 7 Uhr Baustelle“.';return}
 if(r.note)data.days[r.d]=[data.days[r.d],r.note].filter(Boolean).join('\n');else addEv(r.d,r.t,r.time,rep?14:0);
 save();$('q').value='';m=D(r.d);m.setDate(1);draw();$('msg').textContent='Gespeichert ✓ '+D(r.d).toLocaleDateString('de')+' '+(r.note?'\n'+r.note:r.time+' '+r.t)};
 const pop=el('div');pop.id='pop';pop.hidden=true;document.body.append(pop);
@@ -168,24 +168,65 @@ e.preventDefault();const tabs=['vt','vm','vy'],i=tabs.indexOf('v'+view)+(dx>0?-1
 const L=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},W=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
 const tg=async(m,q)=>{const r=await fetch('https://api.telegram.org/bot'+L('tgt')+'/'+m+'?'+new URLSearchParams(q||{}));return r.json()};
 const tgStatus=x=>$('tgs').textContent=x;
-function addText(q,uid){const re=/\s*\b(jede zweite woche|alle (zwei|2) wochen)\b/i,rep=re.test(q),r=parse(q.replace(re,''),new Date());if(!r)return null;
-const n0=data.ev.length,prev=data.days[r.d]||null;if(r.note)data.days[r.d]=[prev,r.note].filter(Boolean).join('\n');else{addEv(r.d,r.t,r.time,rep?14:0);for(let i=n0;i<data.ev.length;i++)data.ev[i].tg=uid}W('tglast',JSON.stringify({uid,d:r.d,note:!!r.note,prev}));save();return D(r.d).toLocaleDateString('de')+' '+(r.note?'Notiz: '+r.note:(r.time?r.time+' ':'')+r.t)}
-function delText(q){q=q.replace(/^\s*(lösche|löschen|loesche)\b[:,]?\s*/i,'').trim();
-if(!q){let l;try{l=JSON.parse(L('tglast')||'null')}catch(e){}if(!l)return 'Es gibt nichts zum Löschen.';
-if(l.note){if(l.prev)data.days[l.d]=l.prev;else delete data.days[l.d]}else data.ev=data.ev.filter(v=>v.tg!==l.uid);W('tglast','');save();return '🗑 Gelöscht: '+(l.note?'Notiz vom ':'der zuletzt eingetragene Termin, ')+D(l.d).toLocaleDateString('de')}
-const note=/\bnotiz(en)?\b/i.test(q),r=parse(q.replace(/\bnotiz(en)?\b/i,' ')+' x',new Date());if(!r)return 'Zum Löschen bitte mit Datum, z. B. „lösche 19.12. Baustelle“.';
-if(note){if(!data.days[r.d])return 'An dem Tag gibt es keine Notiz.';delete data.days[r.d];save();return '🗑 Notiz gelöscht: '+D(r.d).toLocaleDateString('de')}
+const RUM={января:'Januar',февраля:'Februar',марта:'März',апреля:'April',мая:'Mai',июня:'Juni',июля:'Juli',августа:'August',сентября:'September',октября:'Oktober',ноября:'November',декабря:'Dezember'};
+const parse=(q,now)=>parse0(norm(q),now);
+function norm(q){let s=' '+q+' ';
+s=s.replace(/(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/gi,(a,d,mo)=>d+'. '+RUM[mo.toLowerCase()]);
+s=s.replace(/(^|[\s,;])(каждые две недели|каждые 2 недели|раз в две недели|каждую вторую неделю)(?=$|[\s,.;])/gi,'$1alle 2 Wochen');
+s=s.replace(/(^|[\s,;])(заметк[а-яё]*|записк[а-яё]*)(?=$|[\s,.:;])/gi,'$1Notiz');
+s=s.replace(/(^|[\s,;])(удали|удалить|удаляй|убери|сотри|стереть)(?=$|[\s,.:;])/gi,'$1lösche');
+s=s.replace(/(^|[\s,;])(запиши|записать|запишите|добавь|добавить|занеси|внеси|создай)(?=$|[\s,.:;])/gi,'$1');
+s=s.replace(/(^|[\s,;])послезавтра(?=$|[\s,.:;])/gi,'$1übermorgen').replace(/(^|[\s,;])завтра(?=$|[\s,.:;])/gi,'$1morgen').replace(/(^|[\s,;])сегодня(?=$|[\s,.:;])/gi,'$1heute');
+s=s.replace(/(^|\s)(на|для)\s+(?=(heute|morgen|übermorgen))/gi,'$1');
+s=s.replace(/(^|[\s,;])до(?=\s+\d)/gi,'$1bis').replace(/(\d)\s*(часов|часа|час|ч)(?=$|[\s,.;])/gi,'$1 Uhr');
+s=s.replace(/(^|[\s,;])(в|с|к|на)\s+(?=\d)/gi,'$1');
+return s.replace(/\s+/g,' ').trim()}
+const isYes=t=>/^\s*(да|ага|давай|конечно|yes|ja|ok|ок|окей)\s*[.!]*\s*$/i.test(t),isNo=t=>/^\s*(нет|не надо|не нужно|отмена|no|nein|cancel)\s*[.!]*\s*$/i.test(t);
+const DELRE=/^\s*(lösche|löschen|loesche|delete)(?=$|[\s:,.!])/i,dd=x=>D(x).toLocaleDateString('de');
+function addText(q,uid,dry){q=norm(q);const re=/\s*\b(jede zweite woche|alle (zwei|2) wochen)\b/i,rep=re.test(q),r=parse0(q.replace(re,''),new Date());if(!r)return null;
+const desc=dd(r.d)+' '+(r.note?'Notiz: '+r.note:(r.time?r.time+' ':'')+r.t)+(rep?' (alle 2 Wochen)':'');if(dry)return desc;
+const n0=data.ev.length,prev=data.days[r.d]||null;if(r.note)data.days[r.d]=[prev,r.note].filter(Boolean).join('\n');else{addEv(r.d,r.t,r.time,rep?14:0);for(let i=n0;i<data.ev.length;i++)data.ev[i].tg=uid}
+W('tglast',JSON.stringify({uid,d:r.d,note:!!r.note,prev}));save();return desc}
+function delText(q,dry,T){q=q.replace(DELRE,'').replace(/^[\s:,.!]+/,'').trim();
+if(!q){let l;try{l=JSON.parse(L('tglast')||'null')}catch(e){}if(!l)return{ok:false,text:T('Нечего удалять.','Es gibt nichts zum Löschen.')};
+if(!dry){if(l.note){if(l.prev)data.days[l.d]=l.prev;else delete data.days[l.d]}else data.ev=data.ev.filter(v=>v.tg!==l.uid);W('tglast','');save()}
+return{ok:true,text:(l.note?T('заметка от ','Notiz vom '):T('последний записанный термин, ','der zuletzt eingetragene Termin, '))+dd(l.d)}}
+const note=/\bnotiz(en)?\b/i.test(q),r=parse0(norm(q.replace(/\bnotiz(en)?\b/i,' '))+' x',new Date());
+if(!r)return{ok:false,text:T('Для удаления укажи дату, например: «удали 19.12. Baustelle».','Zum Löschen bitte mit Datum, z. B. „lösche 19.12. Baustelle“.')};
+if(note){if(!data.days[r.d])return{ok:false,text:T('В этот день нет заметки.','An dem Tag gibt es keine Notiz.')};if(!dry){delete data.days[r.d];save()}return{ok:true,text:T('заметка ','Notiz ')+dd(r.d)}}
 const t=(r.t||'').replace(/\s*\bx$/,'').trim().toLowerCase(),hit=data.ev.filter(v=>v.d===r.d&&(!t||v.t.toLowerCase().includes(t)));
-if(!hit.length)return 'Keinen passenden Termin am '+D(r.d).toLocaleDateString('de')+' gefunden.';data.ev=data.ev.filter(v=>!hit.includes(v));save();return '🗑 Gelöscht: '+hit.map(v=>v.t).join(', ')+' am '+D(r.d).toLocaleDateString('de')}
+if(!hit.length)return{ok:false,text:T('Не нашёл подходящий термин на ','Keinen passenden Termin gefunden am ')+dd(r.d)};
+if(!dry){data.ev=data.ev.filter(v=>!hit.includes(v));save()}return{ok:true,text:hit.map(v=>v.t).join(', ')+' '+dd(r.d)}}
+function queryText(q,T,cyr){const low=q.toLowerCase().replace(/[?!]/g,' ');
+const ask=/\?|(^|\s)(что|какие|какой|покажи|планы|план|запланировано|расписание|was|welche|zeig|zeige|termine|plan)(?=$|[\s,.!])/i.test(q.toLowerCase()),has=/(^|\s)(сегодня|завтра|послезавтра|heute|morgen|übermorgen)(?=$|[\s,.])|\d{1,2}\.\d{1,2}\.?|недел|woche/i.test(low),time=/\d{1,2}:\d{2}|\d\s*(uhr|час|ч(?=$|\s))/i.test(low);
+if(!ask||!has||time)return null;const today=iso(new Date());let days;
+if(/недел|woche/i.test(low))days=[...Array(7)].map((_,i)=>{const x=new Date();x.setDate(x.getDate()+i);return iso(x)});
+else{const r=parse0(norm(low)+' x',new Date());if(!r)return null;days=[r.d]}
+const loc=cyr?'ru':'de',out=days.map(d=>{const ev=data.ev.filter(v=>v.d===d).sort((a,b)=>a.time.localeCompare(b.time)),rows=ev.map(e=>'• '+(e.time?e.time+' ':'')+e.t+(e.note?' ('+e.note.replace(/\n/g,' ')+')':''));if(data.days[d])rows.push('📝 '+data.days[d]);
+const nm=D(d).toLocaleDateString(loc,{weekday:'long',day:'numeric',month:'long'});return '📅 '+(d===today?T('Сегодня','Heute')+', ':'')+nm+':\n'+(rows.length?rows.join('\n'):T('ничего не запланировано','nichts geplant'))});
+return out.join('\n\n')}
+const pend=()=>{try{return JSON.parse(L('tgp')||'[]').filter(p=>Date.now()-p.t<864e5)}catch(e){return []}},putPend=a=>W('tgp',a.length?JSON.stringify(a):'');
+const tsay=(chat,x,id)=>tg('sendMessage',id?{chat_id:chat,text:x,reply_markup:JSON.stringify({inline_keyboard:[[{text:'✅ Да / Ja',callback_data:'y'+id},{text:'❌ Нет / Nein',callback_data:'n'+id}]]})}:{chat_id:chat,text:x}).catch(()=>{});
+const Tof=c=>(ru,de)=>c?ru:de;
+function run(p){const T=Tof(p.cyr);if(p.kind==='add')return '✓ '+T('Записано: ','Eingetragen: ')+addText(p.q,p.uid,false);const r=delText(p.q,false,T);return r.ok?'🗑 '+T('Удалено: ','Gelöscht: ')+r.text:r.text}
 let syncing=false;
-async function sync(){if(syncing||!L('tgt')||!navigator.onLine)return;syncing=true;try{const j=await tg('getUpdates',{offset:L('tgoff')||0,timeout:0,allowed_updates:'["message","channel_post"]'});if(!j.ok){tgStatus('Telegram: '+(j.description||j.error_code)+(j.error_code===401?' → Token falsch kopiert?':j.error_code===409?' → Bot hat noch einen anderen Zugang aktiv.':''));return}
+async function sync(){if(syncing||!L('tgt')||!navigator.onLine)return;syncing=true;try{const j=await tg('getUpdates',{offset:L('tgoff')||0,timeout:0,allowed_updates:'["message","channel_post","callback_query"]'});
+if(!j.ok){tgStatus('Telegram: '+(j.description||j.error_code)+(j.error_code===401?' → Token falsch kopiert?':j.error_code===409?' → Bot hat noch einen anderen Zugang aktiv.':''));return}
 const msgs=j.result.map(u=>u.message||u.channel_post);if(!L('tgchat')){const last=[...msgs].reverse().find(x=>x&&x.text);if(last){W('tgchat',last.chat.id);tgStatus('Verbunden mit '+(last.chat.title||(last.from&&last.from.first_name)||'deinem Chat')+' ✓')}}
-let n=0;for(const u of j.result){W('tgoff',u.update_id+1);const m=u.message||u.channel_post;if(!m||!m.text||String(m.chat.id)!==L('tgchat'))continue;const priv=m.chat.type==='private';
-const say=x=>tg('sendMessage',{chat_id:m.chat.id,text:x}).catch(()=>{});
-if(/^\/start/.test(m.text)){if(priv)say('Hallo! Schick mir z. B. „19.12. 7 bis 20 Uhr Baustelle“ oder „Morgen Notiz Werkzeug mitnehmen“. Ich trage es in deinen Kalender ein, sobald du die App öffnest.');continue}
-const clean=m.text.replace(/@\w+/g,' ');if(/^\s*(lösche|löschen|loesche)\b/i.test(clean)){say(delText(clean));n++;continue}
-const res=addText(clean,u.update_id);if(res){n++;say('✓ Eingetragen: '+res)}else if(priv)say('Das habe ich nicht verstanden. Bitte mit Datum, z. B. „19.12. 7 Uhr Baustelle“.')}
-if(n){draw();toast(n+' Termin(e) von Telegram ✓')}}catch(e){tgStatus('Keine Verbindung zu Telegram ('+(e&&e.message||'Fehler')+').')}finally{syncing=false}}
+let n=0;for(const u of j.result){W('tgoff',u.update_id+1);
+if(u.callback_query){const c=u.callback_query,cm=c.message;if(!cm||String(cm.chat.id)!==L('tgchat'))continue;tg('answerCallbackQuery',{callback_query_id:c.id}).catch(()=>{});const ps=pend(),i=ps.findIndex(p=>p.id===+c.data.slice(1));if(i<0)continue;const p=ps.splice(i,1)[0];putPend(ps);
+if(c.data[0]==='y'){tsay(cm.chat.id,run(p));n++}else tsay(cm.chat.id,Tof(p.cyr)('Отменено.','Abgebrochen.'));continue}
+const m=u.message||u.channel_post;if(!m||!m.text||String(m.chat.id)!==L('tgchat'))continue;const priv=m.chat.type==='private',chat=m.chat.id,cyr=/[а-яё]/i.test(m.text),T=Tof(cyr),clean=m.text.replace(/@\w+/g,' ').trim();
+if(/^\/start/.test(clean)){if(priv)tsay(chat,'Привет! Напиши, например: «19.12. 7 до 20 Baustelle», «удали 19.12.» или «что у меня сегодня?».\nHallo! Schick z. B. „19.12. 7 bis 20 Uhr Baustelle“, „lösche 19.12.“ oder „Was habe ich heute?“. Ich frage vor dem Eintragen und Löschen nach.');continue}
+const ps=pend();
+if(ps.length&&(isYes(clean)||isNo(clean))){const p=ps.pop();putPend(ps);if(isYes(clean)){tsay(chat,run(p));n++}else tsay(chat,T('Отменено.','Abgebrochen.'));continue}
+const nm=norm(clean);
+if(DELRE.test(nm)){const pr=delText(nm,true,T);if(!pr.ok){tsay(chat,pr.text);continue}ps.push({id:u.update_id,kind:'del',q:nm,cyr,t:Date.now()});putPend(ps);tsay(chat,T('Удалить: ','Löschen: ')+pr.text+'?',u.update_id);continue}
+const qr=queryText(clean,T,cyr);if(qr){tsay(chat,qr);continue}
+const desc=addText(nm,u.update_id,true);
+if(desc){ps.push({id:u.update_id,kind:'add',q:nm,uid:u.update_id,cyr,t:Date.now()});putPend(ps);tsay(chat,T('Записать: ','Eintragen: ')+desc+'?',u.update_id)}
+else if(priv)tsay(chat,T('Не понял. Напиши, например: «19.12. 7 до 20 Baustelle».','Das habe ich nicht verstanden. Bitte mit Datum, z. B. „19.12. 7 Uhr Baustelle“.'))}
+if(n){draw();toast(n+' ✓ Telegram')}}catch(e){tgStatus('Keine Verbindung zu Telegram ('+(e&&e.message||'Fehler')+').')}finally{syncing=false}}
 $('tgc').onclick=()=>{const t=$('tgt').value.replace(/^.*?(\d{6,}:[\w-]{20,}).*$/s,'$1').replace(/\s/g,'').replace(/^bot/i,'');if(!t)return;W('tgt',t);W('tgchat','');W('tgoff','');$('tgt').value='';tgStatus('Verbinde … Schick dem Bot vorher eine Nachricht.');sync().then(()=>{if(!L('tgchat'))tgStatus('Noch keine Nachricht gefunden. Schick dem Bot „Hallo“ und tippe nochmal.')})};
 $('tgx').onclick=()=>{W('tgt','');W('tgchat','');W('tgoff','');tgStatus('Getrennt.')};
 if(L('tgt'))tgStatus(L('tgchat')?'Verbunden ✓':'Wartet auf deine erste Nachricht an den Bot.');
